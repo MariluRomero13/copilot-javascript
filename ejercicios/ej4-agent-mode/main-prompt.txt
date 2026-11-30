@@ -1,0 +1,19 @@
+Necesito agregar descuentos al endpoint POST /orders de la API Express de la farmacia.
+
+REGLAS DE NEGOCIO
+- Volumen: 5 a 9 piezas = 5 %; 10 o más = 10 %.
+- Cupones SALUD10 (10 %) y ADULTOMAYOR15 (15 %), sin distinguir mayúsculas.
+- Cupón vencido o inexistente = error 400.
+- Volumen y cupón se suman con tope total de 20 %.
+- Si algún producto requiere receta, el pedido necesita "receta"
+  (folio no vacío) o responde 400.
+- "cantidad" debe ser un entero mayor que cero.
+- La respuesta incluye subtotal, descuento, porcentaje_descuento y total.
+
+RESTRICCIONES
+- La lógica va en un src/descuentos.js nuevo.
+- Solo se modifican src/app.js, src/descuentos.js y archivos de pruebas.
+- No se tocan los endpoints de /products.
+- No se agregan dependencias.
+
+Dame un plan paso a paso. No cambies nada todavía.

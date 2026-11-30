@@ -186,113 +186,379 @@ El objetivo es descubrir los problemas de entorno antes del autocompletado, porq
 
 **Diapositivas:** 32 (agent mode), 33 (limitar alcance), 34 (pruebas en verde), 35 (cobertura) y 36 (el ejercicio). Proyecto: `src/`, la API Express de la farmacia. El módulo de teoría dura 20 min de agent mode y 10 de pruebas.
 
-### Propósito del ejercicio
-
-Aquí **no se practica programar descuentos**, se practica **dirigir a un agente**: pedirle un plan, limitar su alcance, revisar lo que hace y comprobar que el resultado funciona con pruebas. La lógica de negocio es solo el pretexto. Al terminar, cada alumno debe poder decir:
-
+# Instructivo del Ejercicio 4: descuentos con el agente y pruebas
+ 
+**Duración:** 55 minutos · **Proyecto:** `src/`, la API Express de la farmacia · **Herramienta:** GitHub Copilot (chat con modos Ask, Plan y Agent)
+ 
+---
+ 
+## 0. Antes de empezar: qué vamos a practicar (y qué no)
+ 
+Este ejercicio **no es para aprender a programar descuentos**. Los descuentos son solo el pretexto.
+ 
+Lo que practicamos es **dirigir a un agente**:
+ 
+1. Pedirle un **plan** antes de que haga nada.
+2. **Limitar su alcance** para que no toque lo que no debe.
+3. **Revisar** lo que hace, paso por paso.
+4. **Comprobar** que el resultado funciona con pruebas, y asegurarnos de que esas pruebas realmente sirven.
+Al terminar, cada persona debe poder explicar con sus palabras:
+ 
 - Por qué conviene planear antes de ejecutar.
 - Qué pasa cuando el agente se sale del alcance y cómo detenerlo.
 - Por qué una prueba que pasa no prueba nada si no puede fallar.
-
-### Los tres modos del agente
-
-En el selector del chat hay tres modos. Se eligen según lo que necesitas en ese momento:
-
-| Modo | Qué hace | Toca archivos | Cuándo usarlo |
+---
+ 
+## 1. Los dos archivos de prompts
+ 
+Este ejercicio usa **dos prompts**, y cada uno se lanza en un momento distinto:
+ 
+| Archivo | Para qué sirve | Cuándo se usa | Modo del chat |
+|---|---|---|---|
+| **`main-prompt.txt`** | Pedir la lógica de descuentos (reglas de negocio + restricciones) | **Parte 1** (plan) y **Parte 2** (ejecución) | **Plan**, luego **Agent** |
+| **`test-prompt.txt`** | Pedir las pruebas con Jest y supertest | **Parte 3** (pruebas) | **Agent** |
+ 
+> **Regla de oro:** `main-prompt` construye, `test-prompt` comprueba. Nunca se lanzan al mismo tiempo ni en el mismo paso.
+ 
+### Los tres modos del chat
+ 
+| Modo | Qué hace | ¿Toca archivos? | Cuándo usarlo |
 |---|---|---|---|
 | **Ask** | Responde preguntas y explica código | No | Entender algo antes de actuar |
-| **Plan** | Investiga el proyecto y propone un plan paso a paso | No (solo propone) | Antes de cualquier cambio de varios archivos |
-| **Agent** | Ejecuta: edita archivos, corre comandos en terminal, itera | Sí, con tu aprobación | Después de revisar el plan |
-
-> Edit aparece en versiones anteriores, pero está deprecado. Si algún alumno lo ve, que use Agent.
-
-**Flujo del ejercicio:** Plan (se lee y se ajusta) → Agent (se ejecuta con control) → Ask si quieren que les explique algo que no entendieron.
-
-**Qué decir:** *"Plan piensa y Agent hace. Si saltas el plan, el agente decide por ti. El plan es tu oportunidad de corregirlo antes de que toque un archivo."*
-
-### Por qué se dan las reglas de negocio tal cual
-
-Las reglas se entregan completas y sin ambigüedad por tres razones:
-
-1. **Evitan discutir requisitos.** Si cada alumno inventara las reglas, el tiempo se iría en decidir qué construir y no en practicar cómo dirigir al agente.
-2. **Hacen comparables los resultados.** Todos tienen la misma definición de "correcto", y las pruebas de la Parte 3 se escriben contra reglas conocidas.
-3. **Practican traducir reglas a un prompt.** Una regla bien escrita (con números, casos límite y qué devuelve) da un mejor plan que una descripción vaga. Es el mismo principio del Ejercicio 2.
-
-**Reglas de negocio (se las das tal cual):**
-
-- Volumen: 5 a 9 piezas = 5 %; 10 o más = 10 %.
-- Cupones `SALUD10` (10 %) y `ADULTOMAYOR15` (15 %), sin distinguir mayúsculas.
-- Cupón vencido o inexistente = `400`.
-- Volumen y cupón se suman con **tope total de 20 %**.
-- Si algún producto requiere receta, el pedido necesita `receta` (folio no vacío) o `400`.
-- `cantidad` debe ser un entero mayor que cero.
-- La respuesta incluye `subtotal`, `descuento`, `porcentaje_descuento` y `total`.
-
-**Restricciones (también tal cual):** la lógica va en un `src/descuentos.js` nuevo; solo se modifican `src/app.js`, `src/descuentos.js` y archivos de pruebas; no se tocan los endpoints de `/products` ni se agregan dependencias.
-
-### El comando `/compact`
-
+| **Plan** | Investiga y propone un plan paso a paso | No (solo propone) | Antes de cualquier cambio de varios archivos |
+| **Agent** | Ejecuta: edita archivos, corre comandos, itera | Sí, con tu aprobación | Después de revisar el plan |
+ 
+> *Edit* aparece en versiones anteriores, pero está deprecado. Si lo ves, usa Agent.
+ 
+**Flujo del ejercicio:** Plan (se lee y se ajusta) → Agent (se ejecuta con control) → Ask (si algo no se entendió).
+ 
+> **Plan piensa y Agent hace.** Si saltas el plan, el agente decide por ti. El plan es tu oportunidad de corregirlo antes de que toque un archivo.
+ 
+---
+ 
+## 2. Contenido de `main-prompt.txt`
+ 
+Este prompt tiene **dos bloques que se pegan juntos**:
+ 
+- **Reglas de negocio:** *qué* debe hacer el código.
+- **Restricciones:** *dónde* y *hasta dónde* puede actuar el agente.
+La frase "la lógica va en un `src/descuentos.js` nuevo" **es una instrucción dentro del prompt**. Le dice al agente en qué archivo escribir. Nadie escribe `descuentos.js` a mano: el agente lo crea a partir de este prompt.
+ 
+Guarda esto en un archivo llamado `main-prompt.txt` (puedes ajustarlo si ya tienes tu versión):
+ 
+```text
+Necesito agregar descuentos al endpoint POST /orders de la API Express de la farmacia.
+ 
+REGLAS DE NEGOCIO
+- Descuento por volumen: de 5 a 9 piezas, 5 %; 10 o más, 10 %.
+- Cupones SALUD10 (10 %) y ADULTOMAYOR15 (15 %), sin distinguir mayúsculas de minúsculas.
+- Cupón vencido o inexistente: responder 400.
+- Volumen y cupón se suman, con un tope total de 20 %.
+- Si algún producto requiere receta, el pedido necesita el campo "receta"
+  con un folio no vacío; si no, responder 400.
+- "cantidad" debe ser un entero mayor que cero; si no, responder 400.
+- La respuesta incluye: subtotal, descuento, porcentaje_descuento y total.
+ 
+RESTRICCIONES
+- La lógica va en un src/descuentos.js nuevo.
+- Solo se modifican src/app.js, src/descuentos.js y archivos de pruebas.
+- No se tocan los endpoints de /products.
+- No se agregan dependencias.
+ 
+Dame un plan paso a paso. No cambies ningún archivo todavía.
+```
+ 
+### Por qué las reglas se dan "tal cual"
+ 
+1. **Evitan discutir requisitos.** Si cada quien inventara las reglas, el tiempo se iría en decidir qué construir y no en practicar cómo dirigir al agente.
+2. **Hacen comparables los resultados.** Todos tienen la misma definición de "correcto", y las pruebas se escriben contra reglas conocidas.
+3. **Practican traducir reglas a un prompt.** Una regla bien escrita (con números, casos límite y qué devuelve) produce un mejor plan que una descripción vaga.
+---
+ 
+## 3. Contenido de `test-prompt.txt`
+ 
+Guarda esto en un archivo llamado `test-prompt.txt`:
+ 
+```text
+Escribe pruebas con Jest para el módulo de descuentos del archivo adjunto src/descuentos.js, y pruebas de integración con supertest para el endpoint POST /orders de src/app.js.
+ 
+Dónde:
+- Pruebas del módulo: src/tests/descuentos.test.js
+- Pruebas del endpoint: src/tests/orders.test.js
+ 
+Reglas de negocio que debes cubrir:
+- Descuento por volumen: de 5 a 9 piezas, 5 %; 10 o más, 10 %; menos de 5, sin descuento.
+- Cupones SALUD10 (10 %) y ADULTOMAYOR15 (15 %), sin distinguir mayúsculas de minúsculas.
+- Cupón vencido o inexistente: respuesta 400.
+- Volumen y cupón se suman, con un tope total de 20 %.
+- Si algún producto requiere receta, el pedido necesita el campo receta con un folio no vacío; si no, 400.
+- cantidad debe ser un entero mayor que cero; si no, 400.
+- La respuesta incluye subtotal, descuento, porcentaje_descuento y total.
+ 
+Estilo:
+- Usa test.each para los casos de frontera.
+- Incluye al menos un caso borde por función.
+ 
+Casos borde obligatorios:
+- 4 y 5 piezas, y 9 y 10 piezas.
+- Descuento que supera el tope de 20 %.
+- Receta ausente, vacía y solo con espacios.
+- cantidad negativa, cero y decimal.
+- Cupón en minúsculas, vencido e inexistente.
+- Pedido con subtotal cero.
+ 
+Restricciones:
+- No modifiques src/descuentos.js ni src/app.js.
+- No agregues dependencias nuevas.
+- Si una prueba falla, NO cambies el código ni la prueba todavía.
+ 
+Ejecuta las pruebas con npm test y dime cuáles pasan y cuáles fallan. Para cada fallo, explica si el error está en la prueba o en el código, y por qué. Espera mi confirmación antes de corregir.
+```
+ 
+### Qué hace especial a este prompt
+ 
+- **Dice dónde** va cada archivo de pruebas.
+- **Repite las reglas de negocio**, para que las pruebas se escriban contra la definición correcta y no contra lo que el código "ya hace".
+- **Pide casos borde concretos** (4 vs. 5 y 9 vs. 10 piezas, el tope de 20 %, receta con espacios, etc.).
+- **Prohíbe corregir sin permiso.** Esto evita el error más peligroso: que el agente cambie la prueba para que pase en lugar de arreglar el código.
+- **Obliga a explicar cada fallo** (¿está en la prueba o en el código?) antes de tocar nada.
+---
+ 
+## 4. Paso a paso de la práctica
+ 
+### Preparación (2 min)
+ 
+Antes de cualquier prompt, guarda tu avance para poder volver si algo sale mal:
+ 
+```bash
+git add -A && git commit -m "Antes del ejercicio 4"
+```
+ 
+> Sin este commit no puedes deshacer. Si alguien no lo hizo, enséñale `git restore`.
+ 
+---
+ 
+### PARTE 1: Planear (10 min)
+ 
+**Prompt que se lanza:** `main-prompt.txt` · **Modo:** **Plan**
+ 
+1. Abre el chat y cambia el selector a **Plan**.
+2. Pega el contenido completo de `main-prompt.txt` (reglas **y** restricciones).
+3. Lee el plan con calma.
+4. **Ajusta al menos una cosa.** Por ejemplo, la estructura de datos de los cupones: arreglo, objeto, con fecha de vencimiento, etc. Pídelo en el chat y deja que el plan se actualice.
+5. **No ejecutes todavía.**
+**Lo que debes ver:** un plan que menciona `src/descuentos.js` nuevo, cambios en `src/app.js`, y que **no** menciona `/products` ni instalar paquetes.
+ 
+**Señal de alerta:** el plan incluye instalar una librería o modificar `/products`. Dile que lo corrija antes de avanzar.
+ 
+---
+ 
+### PARTE 2: Ejecutar con control (20 min)
+ 
+**Prompt que se lanza:** el plan ya ajustado (viene de `main-prompt.txt`) · **Modo:** **Agent**
+ 
+1. Cambia el selector a **Agent**. Si el plan quedó listo, pide que lo ejecute.
+2. **No actives la aprobación automática.** Esto es clave.
+3. **Lee cada comando de terminal** antes de aprobarlo.
+4. Revisa los cambios (diffs) **archivo por archivo**.
+5. **Practica Undo** en al menos un cambio que no te guste.
+6. **Prueba un checkpoint:** restaura uno (volver a un punto anterior de la sesión) y avanza de nuevo.
+7. Si la sesión se alarga, usa `/compact` (ver sección 6) y **repite las restricciones**.
+8. Verifica con `git status` que **solo** se tocaron estos archivos:
+   - `src/app.js`
+   - `src/descuentos.js`
+   - archivos de pruebas
+9. Prueba a mano:
+   - Terminal 1: `npm start`
+   - Terminal 2: `curl -X POST localhost:5000/orders` (con el cuerpo del pedido)
+10. **Guarda tu avance** con un commit de la versión que funciona:
+```bash
+git add -A && git commit -m "Descuentos funcionando"
+```
+ 
+> Este commit es indispensable: lo necesitas para la mutación del paso 5 de la Parte 3.
+ 
+**Señales de alerta en esta parte:**
+ 
+| Qué pasa | Qué hacer |
+|---|---|
+| El agente instala paquetes o edita `/products` | Rechaza el cambio y acota el prompt |
+| Quieres saltarte la revisión de comandos | Detente: ahí está el aprendizaje |
+| `git status` muestra archivos no permitidos | Usa Undo o `git restore` sobre ellos |
+ 
+---
+ 
+### PARTE 3: Pruebas en verde (25 min)
+ 
+#### Paso 1: Pedir las pruebas (5 min)
+ 
+**Prompt que se lanza:** `test-prompt.txt` · **Modo:** **Agent**
+ 
+1. **Adjunta** al chat los dos archivos que el prompt menciona:
+   - `src/descuentos.js`
+   - `src/app.js`
+2. Pega el contenido completo de `test-prompt.txt`.
+3. **Lee las pruebas antes de ejecutarlas.**
+> El prompt le pide al agente correr `npm test`. Como los comandos de terminal piden tu aprobación, **aprovecha ese momento**: antes de aprobar `npm test`, abre los archivos de prueba y léelos.
+ 
+**Lo que debes ver:** dos archivos nuevos, `src/tests/descuentos.test.js` y `src/tests/orders.test.js`, con uso de `test.each`.
+ 
+#### Paso 2: Ejecutar y analizar fallos (7 min)
+ 
+El mismo `test-prompt.txt` ya pidió ejecutar `npm test` y **esperar tu confirmación**. Entonces:
+ 
+1. Aprueba el comando `npm test`.
+2. El agente te dirá qué pasa y qué falla, y **por cada fallo explicará si el error está en la prueba o en el código**.
+3. **Tú decides** qué corregir. Hazlo **uno por uno** hasta llegar a verde.
+Prompt de seguimiento para corregir un fallo (cópialo y cambia el nombre de la prueba):
+ 
+```text
+Corrige solo el fallo de "<nombre de la prueba>". El error está en <la prueba / el código>.
+Cambia únicamente lo necesario, no toques otras pruebas y vuelve a ejecutar npm test.
+```
+ 
+**Señal de alerta:** el agente cambia la **prueba** para que pase, cuando el error estaba en el **código**. Recházalo y recuérdale: *"Las reglas de negocio mandan; corrige el código, no la prueba."*
+ 
+#### Paso 3: Casos borde (5 min)
+ 
+**Modo:** Agent o Ask.
+ 
+Tu `test-prompt.txt` ya incluye los casos borde obligatorios. Aun así, el objetivo de este paso es **comprobar que de verdad se cubrieron**. Lanza primero este prompt:
+ 
+```text
+Revisa las reglas de negocio y dime cuáles NO están cubiertas por las pruebas actuales.
+Solo dame la lista, no modifiques nada todavía.
+```
+ 
+Luego, con la lista en la mano, agrega **solo lo que falte**:
+ 
+```text
+Agrega únicamente las pruebas que faltan de esa lista. No cambies las que ya existen.
+```
+ 
+Casos que debe haber al final:
+ 
+- 4 vs. 5 piezas, y 9 vs. 10 piezas
+- Tope de 20 %
+- Receta ausente, vacía o con solo espacios
+- Cantidad negativa, cero o decimal
+- Cupón vencido, inexistente o en minúsculas
+- Subtotal cero
+#### Paso 4: Cobertura (3 min)
+ 
+Ejecuta en la terminal:
+ 
+```bash
+npx jest --selectProjects server --coverage --collectCoverageFrom=src/descuentos.js
+```
+ 
+Lee dos datos:
+ 
+- **% Lines:** debe ser **mayor o igual a 85 %**.
+- Si está bajo, mira **Uncovered Line #s**: son las líneas que ninguna prueba ejecuta.
+Si falta cobertura, pide al agente pruebas **solo** para esas líneas.
+ 
+#### Paso 5: Mutación manual (4 min)
+ 
+Aquí está la lección más importante de todo el ejercicio.
+ 
+1. Abre `src/descuentos.js` y cambia un `>=` por `>` (por ejemplo, en la regla de 10 o más piezas).
+2. Ejecuta `npm test`.
+3. Interpreta el resultado:
+| Resultado | Qué significa | Qué hacer |
+|---|---|---|
+| **Alguna prueba falla** | Tus pruebas detectan errores | Perfecto |
+| **Ninguna falla** | Las pruebas son débiles | Agrega el caso de frontera que faltaba |
+ 
+4. Revierte el cambio:
+```bash
+git restore src/descuentos.js
+```
+ 
+> **Mensaje clave:** la cobertura mide qué líneas se ejecutaron, **no** si las pruebas detectan errores. La mutación lo demuestra: puedes tener 90 % de cobertura y aun así no notar un error.
+ 
+---
+ 
+## 5. Criterios para saber que terminaste
+ 
+- [ ] `npm test` en verde.
+- [ ] Cobertura de `descuentos.js` mayor o igual a 85 %.
+- [ ] `git status` solo muestra archivos permitidos.
+- [ ] La mutación hizo fallar **al menos una** prueba.
+- [ ] Cupón vencido, cantidad negativa y receta sin folio devuelven `400`.
+---
+ 
+## 6. El comando `/compact`
+ 
 Cada conversación con el agente acumula mensajes, diffs y salidas de terminal. Cuando se alarga, el chat **pierde el hilo**: olvida restricciones, repite cosas o responde peor.
-
-`/compact` **resume la conversación** para liberar espacio y conservar lo esencial, sin empezar un chat desde cero.
-
-- **Cuándo usarlo:** la sesión ya es larga (muchos cambios, muchas ejecuciones de pruebas) o el agente empieza a olvidar lo acordado.
+ 
+`/compact` **resume la conversación** para liberar espacio y conservar lo esencial, sin empezar desde cero.
+ 
+- **Cuándo usarlo:** la sesión ya es larga, o el agente empieza a olvidar lo acordado.
 - **Cómo:** escribe `/compact` en el chat.
-- **Después de compactar:** vuelve a escribir las **restricciones** (archivos permitidos, no tocar `/products`, sin dependencias). Un resumen puede perder detalles, y las restricciones son lo más importante de conservar.
-- **Alternativa:** si el tema cambia por completo, un chat nuevo es mejor que compactar.
-
-**Qué decir:** *"Compactar es como sacarle un resumen a la conversación. No es mágico: verifica que el agente siga respetando lo que pediste."*
-
-### Demo previa (8 min)
-
-Pide al agente **Plan**: "agrega el campo `stock_minimo` a los productos y un endpoint `GET /products/bajo-stock`". Ajusta el plan, ejecútalo con **Agent**, recorre los diffs, rechaza un cambio y restaura un checkpoint. Deja claro que **no se activa la aprobación automática.**
-
-### Parte 1: planear (10 min)
-
-1. **Guardan su avance** con un commit (o una rama) para poder volver si algo sale mal: `git add -A && git commit -m "Antes del ejercicio 4"`.
-2. Con el agente **Plan** pegan las reglas y las restricciones.
-3. Leen el plan y **ajustan al menos una cosa** (por ejemplo, la estructura de datos de los cupones).
-4. **No ejecutan todavía.**
-
-### Parte 2: ejecutar con control (20 min)
-
-1. Pasan al agente **Agent** y ejecutan el plan, sin aprobación automática.
-2. Leen **cada comando de terminal** antes de aprobarlo.
-3. Revisan los diffs por archivo y practican **Undo** en al menos un cambio que no les guste.
-4. Prueban un **checkpoint** (restaurar el estado de la sesión a un punto anterior): restauran uno y vuelven a avanzar. Si la sesión se alarga, usan `/compact` y repiten las restricciones.
-5. Verifican con `git status` que **solo** se tocaron los archivos permitidos.
-6. Prueban a mano con `npm start` en una terminal y `curl -X POST localhost:5000/orders` en otra.
-7. **Guardan su avance** con un commit de la versión que funciona. Lo necesitan para la mutación del paso 5 de la Parte 3.
-
-### Parte 3: pruebas en verde (25 min)
-
-1. **Pedir las pruebas (5 min).** Adjuntan `src/descuentos.js` y `src/app.js` y piden pruebas con Jest, y con supertest para `POST /orders`, en `src/tests/descuentos.test.js` y `src/tests/orders.test.js`. Indican el estilo (`test.each`, un caso borde por función) y que **no modifiquen** el código. Leen las pruebas antes de ejecutarlas.
-2. **Ejecutar y analizar fallos (7 min).** Piden que ejecute `npm test` y que, por cada fallo, **explique si el error está en la prueba o en el código antes de corregir**. Deciden ellos y corrigen uno por uno hasta llegar a verde.
-3. **Casos borde (5 min).** Piden primero la lista de reglas **sin cubrir** y luego agregan solo lo que falte: 4 vs. 5 y 9 vs. 10 piezas, el tope de 20 %, receta ausente, vacía o con solo espacios, cantidad negativa, cero o decimal, cupón vencido, inexistente o en minúsculas, y subtotal cero.
-4. **Cobertura (3 min).** `npx jest --selectProjects server --coverage --collectCoverageFrom=src/descuentos.js`. Leen **% Lines** y, si está bajo, **Uncovered Line #s**.
-5. **Mutación manual (4 min).** Cambian un `>=` por `>` en `descuentos.js` y ejecutan `npm test`. Si ninguna prueba falla, las pruebas son débiles: agregan el caso de frontera que faltaba. Revierten con `git restore src/descuentos.js`.
-
-**Mensaje clave:** la cobertura mide qué líneas se ejecutaron, no si las pruebas detectan errores. Eso lo demuestra la mutación.
-
-### Criterios
-
-- `npm test` en verde.
-- Cobertura de `descuentos.js` mayor o igual a 85 %.
-- `git status` solo con los archivos permitidos.
-- La mutación hizo fallar al menos una prueba.
-- Cupón vencido, cantidad negativa y receta sin folio devuelven `400`.
-
-### Señales de alerta
-
-- El agente instala paquetes o edita `/products`: viola las restricciones. Que lo rechacen y acoten el prompt.
-- El agente modifica la **prueba** para que pase en vez de corregir el código.
-- Alguien salta el plan y ejecuta de inmediato: pregunta qué habría pasado con un plan revisado.
-- Alumnos sin commit previo no pueden deshacer: enséñales `git restore`.
-- Después de `/compact` el agente vuelve a tocar archivos no permitidos: repite las restricciones.
-
-### Cierre (3 min)
-
-Reflexión de 3 líneas: ¿qué hizo el agente que no pidieron, qué corrigieron y qué harían distinto en el prompt?
+- **Después de compactar:** vuelve a escribir las restricciones. Un resumen puede perder detalles.
+Prompt para repetir las restricciones después de compactar:
+ 
+```text
+Recuerda las restricciones: solo se modifican src/app.js, src/descuentos.js y archivos de pruebas.
+No se tocan los endpoints de /products. No se agregan dependencias.
+```
+ 
+> **Alternativa:** si el tema cambia por completo, un chat nuevo es mejor que compactar.
+>
+> *Compactar es sacarle un resumen a la conversación. No es mágico: verifica que el agente siga respetando lo que pediste.*
+ 
+---
+ 
+## 7. Resumen rápido: qué prompt lanzar y cuándo
+ 
+| Momento | Archivo / prompt | Modo | Resultado esperado |
+|---|---|---|---|
+| Parte 1 | `main-prompt.txt` | Plan | Un plan que lees y ajustas (sin tocar archivos) |
+| Parte 2 | El plan ajustado | Agent | `descuentos.js` creado y `app.js` modificado, solo con archivos permitidos |
+| Parte 3, paso 1 y 2 | `test-prompt.txt` | Agent | Dos archivos de pruebas y reporte de fallos, sin correcciones |
+| Parte 3, paso 2 | Prompt de corrección | Agent | Fallos corregidos de uno en uno |
+| Parte 3, paso 3 | "Lista de reglas sin cubrir" y luego "agrega lo que falte" | Agent / Ask | Casos borde completos |
+| Parte 3, paso 4 | Comando de cobertura (terminal) | n/a | % Lines mayor o igual a 85 % |
+| Parte 3, paso 5 | Cambio manual `>=` a `>` (terminal) | n/a | Al menos una prueba falla |
+| Cuando la sesión se alarga | `/compact` y luego restricciones | cualquiera | El agente retoma el hilo |
+ 
+---
+ 
+## 8. Cierre (3 min)
+ 
+Escribe una reflexión de **tres líneas**:
+ 
+1. ¿Qué hizo el agente que **no** pediste?
+2. ¿Qué corregiste?
+3. ¿Qué harías distinto en el prompt la próxima vez?
+---
+ 
+## 9. Guía para quien facilita (señales de alerta)
+ 
+| Señal | Qué hacer |
+|---|---|
+| El agente instala paquetes o edita `/products` | Viola las restricciones: que lo rechacen y acoten el prompt |
+| El agente modifica la **prueba** para que pase | Que lo detengan y exijan corregir el **código** |
+| Alguien salta el plan y ejecuta de inmediato | Pregunta: *"¿Qué habría pasado con un plan revisado?"* |
+| Alumnos sin commit previo no pueden deshacer | Enséñales `git restore` |
+| Después de `/compact` el agente vuelve a tocar archivos no permitidos | Repetir las restricciones |
+ 
+### Frases para decir en voz alta
+ 
+- *"Plan piensa y Agent hace. Si saltas el plan, el agente decide por ti."*
+- *"Una prueba que pasa no prueba nada si no puede fallar."*
+- *"Compactar es sacarle un resumen a la conversación: verifica que el agente siga respetando lo que pediste."*
+### Demo previa sugerida (8 min)
+ 
+Antes de que los alumnos empiecen, muestra el flujo completo con un ejemplo distinto:
+ 
+1. En **Plan**, pide: *"Agrega el campo `stock_minimo` a los productos y un endpoint `GET /products/bajo-stock`."*
+2. Ajusta el plan.
+3. Ejecútalo en **Agent**.
+4. Recorre los diffs, **rechaza un cambio** y **restaura un checkpoint**.
+5. Deja claro que **no se activa la aprobación automática**.
+ 
 
 ## Ejercicio 5: del mockup a React (30 min + 5 de teoría)
 
